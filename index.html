@@ -1,0 +1,1494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="theme-color" content="#1a2e1a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="Interactive Periodic Table — Nature & Elements Edition">
+<title>Elementum — Periodic Table</title>
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Crimson+Pro:ital,wght@0,300;0,400;0,600;1,300;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0e1a0e;
+    --bg2: #121f12;
+    --surface: #1a2e1a;
+    --surface2: #213321;
+    --border: #2d4a2d;
+    --text: #e8f0e0;
+    --text2: #a0b890;
+    --accent: #7bc97b;
+    --accent2: #c9a84c;
+    --glow: rgba(123,201,123,0.18);
+
+    /* Element category colors — earthy palette */
+    --c-alkali:       #a05c3a;
+    --c-alkali-earth: #c4813a;
+    --c-transition:   #4a7a6a;
+    --c-post:         #3a6b5a;
+    --c-metalloid:    #5a7a3a;
+    --c-nonmetal:     #3d7a4a;
+    --c-halogen:      #3a6b6b;
+    --c-noble:        #3a4a7a;
+    --c-lanthanide:   #7a4a6b;
+    --c-actinide:     #6b3a4a;
+    --c-unknown:      #3a3a3a;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%; height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Crimson Pro', Georgia, serif;
+    overflow-x: hidden;
+  }
+
+  /* === GRAIN OVERLAY === */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    opacity: 0.45;
+    pointer-events: none;
+  }
+
+  /* Organic background blobs */
+  body::after {
+    content: '';
+    position: fixed; inset: 0; z-index: 0;
+    background:
+      radial-gradient(ellipse 60% 40% at 15% 20%, rgba(60,100,50,0.18) 0%, transparent 70%),
+      radial-gradient(ellipse 50% 30% at 85% 70%, rgba(40,80,70,0.14) 0%, transparent 70%),
+      radial-gradient(ellipse 40% 50% at 50% 90%, rgba(80,60,30,0.10) 0%, transparent 60%);
+    pointer-events: none;
+  }
+
+  /* === HEADER === */
+  #app-header {
+    position: relative; z-index: 10;
+    padding: 14px 24px 10px;
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    background: rgba(14,26,14,0.85);
+    backdrop-filter: blur(12px);
+  }
+
+  .logo {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(1.4rem, 3vw, 2rem);
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    color: var(--accent);
+    text-shadow: 0 0 30px rgba(123,201,123,0.4);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .logo-leaf { font-size: 1.3em; animation: sway 4s ease-in-out infinite; display: inline-block; }
+  @keyframes sway { 0%,100%{transform:rotate(-8deg)} 50%{transform:rotate(8deg)} }
+
+  .subtitle {
+    font-size: 0.8rem;
+    color: var(--text2);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    font-style: italic;
+  }
+
+  .header-controls {
+    display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+  }
+
+  .btn {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 7px 14px;
+    border-radius: 20px;
+    cursor: pointer;
+    font-family: 'Crimson Pro', serif;
+    font-size: 0.9rem;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+  .btn:hover { background: var(--surface); border-color: var(--accent); color: var(--accent); transform: translateY(-1px); }
+  .btn.active { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 600; }
+
+  /* === FILTER BAR === */
+  #filter-bar {
+    position: relative; z-index: 9;
+    display: flex; gap: 8px; align-items: center;
+    padding: 10px 20px;
+    background: rgba(18,31,18,0.7);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  #filter-bar::-webkit-scrollbar { display: none; }
+
+  .filter-label {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text2);
+    white-space: nowrap;
+    margin-right: 4px;
+  }
+
+  .filter-chip {
+    padding: 4px 12px;
+    border-radius: 14px;
+    border: 1px solid;
+    cursor: pointer;
+    font-size: 0.8rem;
+    white-space: nowrap;
+    transition: all 0.2s;
+    font-family: 'Crimson Pro', serif;
+  }
+  .filter-chip.active { opacity: 1; transform: scale(1.05); }
+  .filter-chip:not(.active) { opacity: 0.45; }
+  .filter-chip:hover { opacity: 0.9; }
+
+  /* === MAIN LAYOUT === */
+  #main {
+    position: relative; z-index: 2;
+    padding: 10px 12px 20px;
+    overflow-x: auto;
+  }
+
+  /* === PERIODIC TABLE GRID === */
+  #periodic-grid {
+    display: grid;
+    grid-template-columns: repeat(18, minmax(48px, 1fr));
+    gap: 3px;
+    min-width: 880px;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+
+  /* === ELEMENT CELL === */
+  .el {
+    aspect-ratio: 1;
+    border-radius: 6px;
+    border: 1px solid rgba(255,255,255,0.07);
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.18s cubic-bezier(.34,1.56,.64,1), box-shadow 0.2s, opacity 0.3s;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 2px;
+  }
+
+  .el::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.08) 0%, transparent 60%);
+    border-radius: inherit;
+  }
+
+  .el:hover {
+    transform: scale(1.12) translateY(-3px);
+    z-index: 5;
+    box-shadow: 0 8px 28px rgba(0,0,0,0.5), 0 0 0 2px var(--accent);
+  }
+
+  .el.dimmed { opacity: 0.18; }
+  .el.highlighted { opacity: 1; box-shadow: 0 0 12px var(--glow); }
+
+  .el-num {
+    font-size: clamp(0.45rem, 0.9vw, 0.68rem);
+    color: rgba(255,255,255,0.6);
+    line-height: 1;
+    font-weight: 300;
+  }
+
+  .el-sym {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(1rem, 2vw, 1.5rem);
+    font-weight: 700;
+    line-height: 1.1;
+    color: rgba(255,255,255,0.95);
+  }
+
+  .el-name {
+    font-size: clamp(0.35rem, 0.7vw, 0.55rem);
+    color: rgba(255,255,255,0.7);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 90%;
+    text-align: center;
+  }
+
+  .el-mass {
+    font-size: clamp(0.3rem, 0.55vw, 0.45rem);
+    color: rgba(255,255,255,0.45);
+    line-height: 1;
+  }
+
+  /* Phase dot */
+  .el-phase {
+    position: absolute;
+    top: 3px; right: 4px;
+    width: 5px; height: 5px;
+    border-radius: 50%;
+  }
+  .phase-solid { background: rgba(255,255,255,0.6); }
+  .phase-liquid { background: #4fc3f7; }
+  .phase-gas { background: rgba(255,255,255,0.25); border: 1px solid rgba(255,255,255,0.5); }
+  .phase-unknown { background: rgba(255,255,255,0.1); }
+
+  /* Category colors */
+  .cat-alkali-metal      { background: linear-gradient(145deg, var(--c-alkali), color-mix(in srgb, var(--c-alkali) 60%, black)); }
+  .cat-alkaline-earth    { background: linear-gradient(145deg, var(--c-alkali-earth), color-mix(in srgb, var(--c-alkali-earth) 60%, black)); }
+  .cat-transition-metal  { background: linear-gradient(145deg, var(--c-transition), color-mix(in srgb, var(--c-transition) 60%, black)); }
+  .cat-post-transition   { background: linear-gradient(145deg, var(--c-post), color-mix(in srgb, var(--c-post) 60%, black)); }
+  .cat-metalloid         { background: linear-gradient(145deg, var(--c-metalloid), color-mix(in srgb, var(--c-metalloid) 60%, black)); }
+  .cat-nonmetal          { background: linear-gradient(145deg, var(--c-nonmetal), color-mix(in srgb, var(--c-nonmetal) 60%, black)); }
+  .cat-halogen           { background: linear-gradient(145deg, var(--c-halogen), color-mix(in srgb, var(--c-halogen) 60%, black)); }
+  .cat-noble-gas         { background: linear-gradient(145deg, var(--c-noble), color-mix(in srgb, var(--c-noble) 60%, black)); }
+  .cat-lanthanide        { background: linear-gradient(145deg, var(--c-lanthanide), color-mix(in srgb, var(--c-lanthanide) 60%, black)); }
+  .cat-actinide          { background: linear-gradient(145deg, var(--c-actinide), color-mix(in srgb, var(--c-actinide) 60%, black)); }
+  .cat-unknown           { background: linear-gradient(145deg, var(--c-unknown), color-mix(in srgb, var(--c-unknown) 60%, black)); }
+
+  /* Lanthanide/Actinide spacer rows */
+  .series-spacer {
+    grid-column: 3 / 4;
+    aspect-ratio: 1;
+    border-radius: 6px;
+    border: 1px dashed var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.5rem;
+    color: var(--text2);
+    cursor: default;
+    text-align: center;
+    line-height: 1.3;
+    padding: 2px;
+  }
+
+  /* Period labels */
+  .period-label {
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.65rem;
+    color: var(--text2);
+    font-style: italic;
+    opacity: 0.6;
+  }
+
+  /* Group labels */
+  .group-label {
+    display: flex; align-items: flex-end; justify-content: center;
+    font-size: 0.6rem;
+    color: var(--text2);
+    padding-bottom: 3px;
+    opacity: 0.5;
+  }
+
+  /* Lanthanide/Actinide separator rows */
+  .series-row-gap {
+    grid-column: 1 / 19;
+    height: 12px;
+  }
+
+  .series-section-label {
+    grid-column: 1 / 3;
+    display: flex; align-items: center; justify-content: flex-end;
+    font-size: 0.6rem;
+    color: var(--text2);
+    font-style: italic;
+    padding-right: 4px;
+    opacity: 0.7;
+  }
+
+  /* === MODAL / POPUP === */
+  #modal-overlay {
+    position: fixed; inset: 0; z-index: 100;
+    background: rgba(0,0,0,0.75);
+    backdrop-filter: blur(8px);
+    display: none; align-items: center; justify-content: center;
+    padding: 16px;
+  }
+  #modal-overlay.open { display: flex; }
+
+  #modal {
+    background: linear-gradient(145deg, #1a2e1a 0%, #121f12 100%);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    width: min(680px, 100%);
+    max-height: 90vh;
+    overflow-y: auto;
+    box-shadow: 0 32px 80px rgba(0,0,0,0.7), 0 0 0 1px rgba(123,201,123,0.15);
+    animation: modalIn 0.3s cubic-bezier(.34,1.56,.64,1);
+  }
+  @keyframes modalIn { from{transform:scale(0.88) translateY(20px);opacity:0} to{transform:scale(1);opacity:1} }
+
+  #modal-header {
+    display: flex;
+    gap: 0;
+    padding: 0;
+    border-radius: 16px 16px 0 0;
+    overflow: hidden;
+    position: relative;
+  }
+
+  #modal-color-bar {
+    width: 8px;
+    flex-shrink: 0;
+  }
+
+  #modal-symbol-block {
+    padding: 24px 20px 20px;
+    min-width: 110px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    border-right: 1px solid var(--border);
+  }
+
+  #modal-symbol {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(3rem, 8vw, 5rem);
+    font-weight: 900;
+    line-height: 1;
+    color: var(--accent);
+    text-shadow: 0 0 40px rgba(123,201,123,0.5);
+  }
+
+  #modal-num {
+    font-size: 1rem;
+    color: var(--text2);
+    margin-top: 2px;
+  }
+
+  #modal-info {
+    flex: 1;
+    padding: 20px 24px;
+  }
+
+  #modal-name {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(1.6rem, 4vw, 2.4rem);
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1;
+  }
+
+  #modal-latin {
+    font-style: italic;
+    color: var(--text2);
+    font-size: 0.95rem;
+    margin-top: 2px;
+  }
+
+  #modal-category-badge {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 3px 12px;
+    border-radius: 12px;
+    font-size: 0.78rem;
+    color: rgba(255,255,255,0.9);
+    letter-spacing: 0.05em;
+  }
+
+  #modal-body {
+    padding: 0 24px 24px;
+  }
+
+  .modal-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 16px;
+  }
+
+  .modal-stat {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 14px;
+  }
+
+  .modal-stat-label {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text2);
+    margin-bottom: 3px;
+  }
+
+  .modal-stat-value {
+    font-size: 1.05rem;
+    color: var(--text);
+    font-weight: 400;
+  }
+
+  .modal-fun-fact {
+    margin-top: 16px;
+    background: linear-gradient(135deg, rgba(123,201,123,0.08), rgba(60,100,50,0.15));
+    border: 1px solid rgba(123,201,123,0.2);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+
+  .modal-fun-fact-title {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--accent);
+    margin-bottom: 6px;
+  }
+
+  .modal-fun-fact-text {
+    font-size: 0.95rem;
+    color: var(--text);
+    font-style: italic;
+    line-height: 1.5;
+  }
+
+  .modal-close {
+    position: absolute;
+    top: 12px; right: 14px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text2);
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 1rem;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s;
+    z-index: 1;
+  }
+  .modal-close:hover { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+
+  /* Electron config display */
+  #modal-electron {
+    margin-top: 16px;
+    display: flex; align-items: center; gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .shell-dot-group {
+    display: flex; flex-direction: column; align-items: center;
+    gap: 4px;
+  }
+
+  .shell-label {
+    font-size: 0.6rem;
+    color: var(--text2);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  .shell-dots {
+    display: flex; flex-wrap: wrap; gap: 3px;
+    max-width: 48px;
+    justify-content: center;
+  }
+
+  .shell-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    opacity: 0.7;
+  }
+
+  /* === QUIZ MODE === */
+  #quiz-panel {
+    position: fixed; inset: 0; z-index: 200;
+    background: linear-gradient(145deg, #0e1a0e, #121f12);
+    display: none; flex-direction: column; align-items: center; justify-content: center;
+    padding: 24px;
+    animation: fadeIn 0.3s ease;
+  }
+  #quiz-panel.open { display: flex; }
+  @keyframes fadeIn { from{opacity:0} to{opacity:1} }
+
+  #quiz-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 40px 36px;
+    max-width: 480px;
+    width: 100%;
+    text-align: center;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.6);
+  }
+
+  #quiz-progress {
+    font-size: 0.8rem;
+    color: var(--text2);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 20px;
+  }
+
+  #quiz-question {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(1.1rem, 3vw, 1.5rem);
+    color: var(--text);
+    margin-bottom: 8px;
+    line-height: 1.4;
+  }
+
+  #quiz-hint {
+    font-size: 0.9rem;
+    color: var(--text2);
+    font-style: italic;
+    margin-bottom: 28px;
+  }
+
+  #quiz-options {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .quiz-opt {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 12px 10px;
+    border-radius: 12px;
+    cursor: pointer;
+    font-family: 'Crimson Pro', serif;
+    font-size: 1rem;
+    transition: all 0.2s;
+  }
+  .quiz-opt:hover { border-color: var(--accent); color: var(--accent); transform: translateY(-2px); }
+  .quiz-opt.correct { background: rgba(100,180,80,0.25); border-color: #7bc97b; color: #a0e080; }
+  .quiz-opt.wrong { background: rgba(180,80,60,0.25); border-color: #c97b7b; color: #e08080; }
+  .quiz-opt:disabled { cursor: default; transform: none; }
+
+  #quiz-feedback {
+    min-height: 40px;
+    font-size: 1rem;
+    color: var(--text2);
+    font-style: italic;
+    margin-bottom: 10px;
+  }
+
+  #quiz-score-display {
+    font-size: 0.85rem;
+    color: var(--text2);
+  }
+
+  #quiz-score-display span { color: var(--accent); font-weight: 600; }
+
+  .quiz-nav {
+    display: flex; gap: 10px; justify-content: center; margin-top: 16px;
+  }
+
+  /* === LEGEND === */
+  #legend {
+    display: flex; flex-wrap: wrap; gap: 10px;
+    padding: 10px 20px;
+    border-top: 1px solid var(--border);
+    background: rgba(14,26,14,0.6);
+    position: relative; z-index: 2;
+  }
+
+  .legend-item {
+    display: flex; align-items: center; gap: 6px;
+    cursor: pointer;
+    transition: opacity 0.2s;
+    padding: 4px 8px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+  }
+  .legend-item:hover { border-color: var(--border); background: var(--surface); }
+
+  .legend-swatch {
+    width: 14px; height: 14px;
+    border-radius: 3px;
+    flex-shrink: 0;
+  }
+
+  .legend-text {
+    font-size: 0.78rem;
+    color: var(--text2);
+    white-space: nowrap;
+  }
+
+  /* === SEARCH === */
+  #search-wrap {
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  #search {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 7px 14px 7px 36px;
+    border-radius: 20px;
+    font-family: 'Crimson Pro', serif;
+    font-size: 0.95rem;
+    width: 180px;
+    outline: none;
+    transition: all 0.2s;
+  }
+  #search:focus { border-color: var(--accent); width: 220px; box-shadow: 0 0 12px rgba(123,201,123,0.2); }
+  #search::placeholder { color: var(--text2); font-style: italic; }
+
+  .search-icon {
+    position: absolute; left: 11px; top: 50%;
+    transform: translateY(-50%);
+    color: var(--text2);
+    font-size: 0.9rem;
+    pointer-events: none;
+  }
+
+  /* === TOAST === */
+  #toast {
+    position: fixed;
+    bottom: 24px; left: 50%;
+    transform: translateX(-50%) translateY(60px);
+    background: var(--surface2);
+    border: 1px solid var(--accent);
+    color: var(--text);
+    padding: 10px 22px;
+    border-radius: 24px;
+    font-size: 0.9rem;
+    z-index: 500;
+    transition: transform 0.35s cubic-bezier(.34,1.56,.64,1), opacity 0.3s;
+    opacity: 0;
+    pointer-events: none;
+  }
+  #toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    #periodic-grid { grid-template-columns: repeat(18, minmax(38px, 1fr)); gap: 2px; min-width: 700px; }
+    .el-name, .el-mass { display: none; }
+    .el-sym { font-size: clamp(0.85rem, 2.5vw, 1.2rem); }
+  }
+
+  @media (max-width: 600px) {
+    #app-header { padding: 10px 14px; }
+    .subtitle { display: none; }
+    #search { width: 130px; }
+    #search:focus { width: 150px; }
+    #modal-info { padding: 14px 16px; }
+    #modal-body { padding: 0 16px 16px; }
+    .modal-grid { grid-template-columns: 1fr; }
+    #quiz-options { grid-template-columns: 1fr 1fr; }
+    #quiz-card { padding: 28px 20px; }
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--text2); }
+
+  /* PWA install banner */
+  #install-banner {
+    display: none;
+    position: fixed;
+    bottom: 70px; left: 50%;
+    transform: translateX(-50%);
+    background: var(--surface2);
+    border: 1px solid var(--accent);
+    border-radius: 12px;
+    padding: 12px 20px;
+    z-index: 400;
+    text-align: center;
+    font-size: 0.88rem;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+    max-width: 340px; width: 90%;
+  }
+  #install-banner.show { display: block; }
+  #install-banner button { margin-top: 8px; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header id="app-header">
+  <div>
+    <div class="logo"><span class="logo-leaf">🌿</span> Elementum</div>
+    <div class="subtitle">The Periodic Table — Nature Edition</div>
+  </div>
+  <div class="header-controls">
+    <div id="search-wrap">
+      <span class="search-icon">⌕</span>
+      <input type="text" id="search" placeholder="Search element…" autocomplete="off">
+    </div>
+    <button class="btn" id="quiz-btn">⚗️ Quiz Me</button>
+    <button class="btn" id="sound-btn">🔊 Sound</button>
+  </div>
+</header>
+
+<!-- FILTER BAR -->
+<div id="filter-bar">
+  <span class="filter-label">Filter:</span>
+  <button class="filter-chip active" data-filter="all" style="border-color:#7bc97b;color:#7bc97b">All</button>
+  <button class="filter-chip" data-filter="solid" style="border-color:rgba(255,255,255,0.6);color:rgba(255,255,255,0.8)">● Solid</button>
+  <button class="filter-chip" data-filter="liquid" style="border-color:#4fc3f7;color:#4fc3f7">● Liquid</button>
+  <button class="filter-chip" data-filter="gas" style="border-color:rgba(200,220,255,0.7);color:rgba(200,220,255,0.8)">○ Gas</button>
+  <button class="filter-chip" data-filter="alkali-metal" style="border-color:#a05c3a;color:#c8845a">Alkali Metals</button>
+  <button class="filter-chip" data-filter="alkaline-earth" style="border-color:#c4813a;color:#d4a060">Alkaline Earth</button>
+  <button class="filter-chip" data-filter="transition-metal" style="border-color:#4a7a6a;color:#6aaa90">Transition Metals</button>
+  <button class="filter-chip" data-filter="post-transition" style="border-color:#3a6b5a;color:#5a9b7a">Post-Transition</button>
+  <button class="filter-chip" data-filter="metalloid" style="border-color:#5a7a3a;color:#8aaa60">Metalloids</button>
+  <button class="filter-chip" data-filter="nonmetal" style="border-color:#3d7a4a;color:#60aa70">Nonmetals</button>
+  <button class="filter-chip" data-filter="halogen" style="border-color:#3a6b6b;color:#5a9b9b">Halogens</button>
+  <button class="filter-chip" data-filter="noble-gas" style="border-color:#3a4a7a;color:#6a7aaa">Noble Gases</button>
+  <button class="filter-chip" data-filter="lanthanide" style="border-color:#7a4a6b;color:#aa7a9b">Lanthanides</button>
+  <button class="filter-chip" data-filter="actinide" style="border-color:#6b3a4a;color:#9b6a7a">Actinides</button>
+</div>
+
+<!-- PERIODIC TABLE -->
+<div id="main">
+  <div id="periodic-grid"></div>
+</div>
+
+<!-- LEGEND -->
+<div id="legend">
+  <div class="legend-item" data-cat="alkali-metal"><div class="legend-swatch" style="background:var(--c-alkali)"></div><span class="legend-text">Alkali Metals</span></div>
+  <div class="legend-item" data-cat="alkaline-earth"><div class="legend-swatch" style="background:var(--c-alkali-earth)"></div><span class="legend-text">Alkaline Earth</span></div>
+  <div class="legend-item" data-cat="transition-metal"><div class="legend-swatch" style="background:var(--c-transition)"></div><span class="legend-text">Transition Metals</span></div>
+  <div class="legend-item" data-cat="post-transition"><div class="legend-swatch" style="background:var(--c-post)"></div><span class="legend-text">Post-Transition</span></div>
+  <div class="legend-item" data-cat="metalloid"><div class="legend-swatch" style="background:var(--c-metalloid)"></div><span class="legend-text">Metalloids</span></div>
+  <div class="legend-item" data-cat="nonmetal"><div class="legend-swatch" style="background:var(--c-nonmetal)"></div><span class="legend-text">Nonmetals</span></div>
+  <div class="legend-item" data-cat="halogen"><div class="legend-swatch" style="background:var(--c-halogen)"></div><span class="legend-text">Halogens</span></div>
+  <div class="legend-item" data-cat="noble-gas"><div class="legend-swatch" style="background:var(--c-noble)"></div><span class="legend-text">Noble Gases</span></div>
+  <div class="legend-item" data-cat="lanthanide"><div class="legend-swatch" style="background:var(--c-lanthanide)"></div><span class="legend-text">Lanthanides</span></div>
+  <div class="legend-item" data-cat="actinide"><div class="legend-swatch" style="background:var(--c-actinide)"></div><span class="legend-text">Actinides</span></div>
+  <div style="flex:1"></div>
+  <div style="display:flex;gap:14px;align-items:center">
+    <span style="font-size:0.72rem;color:var(--text2);">Phase at room temp:</span>
+    <div style="display:flex;align-items:center;gap:5px"><div class="el-phase phase-solid" style="position:static;width:8px;height:8px"></div><span style="font-size:0.72rem;color:var(--text2)">Solid</span></div>
+    <div style="display:flex;align-items:center;gap:5px"><div class="el-phase phase-liquid" style="position:static;width:8px;height:8px"></div><span style="font-size:0.72rem;color:var(--text2)">Liquid</span></div>
+    <div style="display:flex;align-items:center;gap:5px"><div class="el-phase phase-gas" style="position:static;width:8px;height:8px;border:1px solid rgba(255,255,255,0.5)"></div><span style="font-size:0.72rem;color:var(--text2)">Gas</span></div>
+  </div>
+</div>
+
+<!-- DETAIL MODAL -->
+<div id="modal-overlay">
+  <div id="modal">
+    <div id="modal-header">
+      <div id="modal-color-bar"></div>
+      <div id="modal-symbol-block">
+        <div id="modal-symbol">H</div>
+        <div id="modal-num">#1</div>
+      </div>
+      <div id="modal-info">
+        <div id="modal-name">Hydrogen</div>
+        <div id="modal-latin"></div>
+        <div id="modal-category-badge"></div>
+      </div>
+      <button class="modal-close" id="modal-close">✕</button>
+    </div>
+    <div id="modal-body">
+      <div id="modal-electron"></div>
+      <div class="modal-grid" id="modal-stats"></div>
+      <div class="modal-fun-fact">
+        <div class="modal-fun-fact-title">🌿 Nature Note</div>
+        <div class="modal-fun-fact-text" id="modal-fact"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- QUIZ PANEL -->
+<div id="quiz-panel">
+  <div id="quiz-card">
+    <div id="quiz-progress">Question 1 of 10</div>
+    <div id="quiz-question">What is the symbol for Hydrogen?</div>
+    <div id="quiz-hint"></div>
+    <div id="quiz-options"></div>
+    <div id="quiz-feedback"></div>
+    <div id="quiz-score-display">Score: <span id="quiz-score">0</span> / <span id="quiz-total">0</span></div>
+    <div class="quiz-nav">
+      <button class="btn" id="quiz-next" style="display:none">Next →</button>
+      <button class="btn" id="quiz-exit">✕ Exit Quiz</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<!-- PWA INSTALL -->
+<div id="install-banner">
+  <div>📲 Install Elementum as an app!</div>
+  <button class="btn active" id="install-btn">Install</button>
+  <button class="btn" id="install-dismiss">Not now</button>
+</div>
+
+<script>
+// ============================================================
+// ELEMENT DATA — 118 elements
+// ============================================================
+const ELEMENTS = [
+  {z:1,sym:"H",name:"Hydrogen",lat:"Hydrogenium",mass:"1.008",cat:"nonmetal",phase:"gas",period:1,group:1,ec:"1",melt:"-259°C",boil:"-253°C",discovered:"1766",by:"Henry Cavendish",fact:"The most abundant element in the universe — stars are mostly hydrogen fusing into helium."},
+  {z:2,sym:"He",name:"Helium",lat:"Helium",mass:"4.003",cat:"noble-gas",phase:"gas",period:1,group:18,ec:"2",melt:"—",boil:"-269°C",discovered:"1895",by:"Ramsay & Clève",fact:"Named after Helios, the Greek sun god — first discovered in the Sun's spectrum before found on Earth."},
+  {z:3,sym:"Li",name:"Lithium",lat:"Lithium",mass:"6.941",cat:"alkali-metal",phase:"solid",period:2,group:1,ec:"2,1",melt:"180°C",boil:"1342°C",discovered:"1817",by:"Johan Arfwedson",fact:"So light it floats on water — and it's in every rechargeable battery powering modern life."},
+  {z:4,sym:"Be",name:"Beryllium",lat:"Beryllium",mass:"9.012",cat:"alkaline-earth",phase:"solid",period:2,group:2,ec:"2,2",melt:"1287°C",boil:"2470°C",discovered:"1798",by:"Louis Vauquelin",fact:"Found in the gem beryl (emeralds and aquamarine) — its stiffness makes it ideal for spacecraft."},
+  {z:5,sym:"B",name:"Boron",lat:"Boron",mass:"10.81",cat:"metalloid",phase:"solid",period:2,group:13,ec:"2,3",melt:"2077°C",boil:"4000°C",discovered:"1808",by:"Gay-Lussac & Thénard",fact:"Borax, a boron compound, has been used as a cleaning agent since ancient Egypt."},
+  {z:6,sym:"C",name:"Carbon",lat:"Carbonium",mass:"12.01",cat:"nonmetal",phase:"solid",period:2,group:14,ec:"2,4",melt:"3642°C",boil:"4827°C",discovered:"prehistoric",by:"Known since antiquity",fact:"The backbone of all life — carbon forms more compounds than any other element: over 10 million known."},
+  {z:7,sym:"N",name:"Nitrogen",lat:"Nitrogenium",mass:"14.01",cat:"nonmetal",phase:"gas",period:2,group:15,ec:"2,5",melt:"-210°C",boil:"-196°C",discovered:"1772",by:"Daniel Rutherford",fact:"Makes up 78% of Earth's atmosphere and is essential for all proteins and DNA."},
+  {z:8,sym:"O",name:"Oxygen",lat:"Oxygenium",mass:"16.00",cat:"nonmetal",phase:"gas",period:2,group:16,ec:"2,6",melt:"-219°C",boil:"-183°C",discovered:"1774",by:"Carl Scheele & Joseph Priestley",fact:"Every breath you take relies on oxygen — it's the third most abundant element in the universe."},
+  {z:9,sym:"F",name:"Fluorine",lat:"Fluorum",mass:"19.00",cat:"halogen",phase:"gas",period:2,group:17,ec:"2,7",melt:"-220°C",boil:"-188°C",discovered:"1886",by:"Henri Moissan",fact:"The most reactive nonmetal — it reacts with almost every element, including some noble gases."},
+  {z:10,sym:"Ne",name:"Neon",lat:"Neon",mass:"20.18",cat:"noble-gas",phase:"gas",period:2,group:18,ec:"2,8",melt:"-249°C",boil:"-246°C",discovered:"1898",by:"Ramsay & Travers",fact:"Those glowing signs called 'neon lights' actually contain mostly argon — pure neon glows red-orange."},
+  {z:11,sym:"Na",name:"Sodium",lat:"Natrium",mass:"22.99",cat:"alkali-metal",phase:"solid",period:3,group:1,ec:"2,8,1",melt:"98°C",boil:"883°C",discovered:"1807",by:"Humphry Davy",fact:"Table salt is sodium chloride — an element that violently reacts with water, yet safe when bonded with chlorine."},
+  {z:12,sym:"Mg",name:"Magnesium",lat:"Magnesium",mass:"24.31",cat:"alkaline-earth",phase:"solid",period:3,group:2,ec:"2,8,2",melt:"650°C",boil:"1091°C",discovered:"1755",by:"Joseph Black",fact:"Chlorophyll — the green pigment in all plants — has magnesium at its very heart."},
+  {z:13,sym:"Al",name:"Aluminium",lat:"Aluminium",mass:"26.98",cat:"post-transition",phase:"solid",period:3,group:13,ec:"2,8,3",melt:"660°C",boil:"2519°C",discovered:"1825",by:"Hans Christian Ørsted",fact:"More abundant than iron in Earth's crust — once more precious than gold before cheap extraction was discovered."},
+  {z:14,sym:"Si",name:"Silicon",lat:"Silicium",mass:"28.09",cat:"metalloid",phase:"solid",period:3,group:14,ec:"2,8,4",melt:"1414°C",boil:"3265°C",discovered:"1824",by:"Jöns Jacob Berzelius",fact:"Sand is mostly silicon dioxide — the same element that powers all our computer chips and solar cells."},
+  {z:15,sym:"P",name:"Phosphorus",lat:"Phosphorus",mass:"30.97",cat:"nonmetal",phase:"solid",period:3,group:15,ec:"2,8,5",melt:"44°C",boil:"280°C",discovered:"1669",by:"Hennig Brand",fact:"Phosphorus was discovered from urine — it's essential for DNA, bones, and every living cell."},
+  {z:16,sym:"S",name:"Sulfur",lat:"Sulfur",mass:"32.07",cat:"nonmetal",phase:"solid",period:3,group:16,ec:"2,8,6",melt:"115°C",boil:"445°C",discovered:"prehistoric",by:"Known since antiquity",fact:"The 'brimstone' of ancient texts — found near volcanoes and famous for its distinctive rotten-egg smell."},
+  {z:17,sym:"Cl",name:"Chlorine",lat:"Chlorum",mass:"35.45",cat:"halogen",phase:"gas",period:3,group:17,ec:"2,8,7",melt:"-101°C",boil:"-34°C",discovered:"1774",by:"Carl Scheele",fact:"Though chlorine gas is toxic, it keeps swimming pools safe and our drinking water free of pathogens."},
+  {z:18,sym:"Ar",name:"Argon",lat:"Argon",mass:"39.95",cat:"noble-gas",phase:"gas",period:3,group:18,ec:"2,8,8",melt:"-189°C",boil:"-186°C",discovered:"1894",by:"Rayleigh & Ramsay",fact:"Makes up nearly 1% of the atmosphere — more abundant than CO₂, yet completely unreactive."},
+  {z:19,sym:"K",name:"Potassium",lat:"Kalium",mass:"39.10",cat:"alkali-metal",phase:"solid",period:4,group:1,ec:"2,8,8,1",melt:"63°C",boil:"759°C",discovered:"1807",by:"Humphry Davy",fact:"Bananas are famous for potassium — it's essential for nerve signals and heartbeat regulation."},
+  {z:20,sym:"Ca",name:"Calcium",lat:"Calcium",mass:"40.08",cat:"alkaline-earth",phase:"solid",period:4,group:2,ec:"2,8,8,2",melt:"842°C",boil:"1484°C",discovered:"1808",by:"Humphry Davy",fact:"The fifth most abundant element in Earth's crust — your bones and teeth are mostly calcium phosphate."},
+  {z:21,sym:"Sc",name:"Scandium",lat:"Scandium",mass:"44.96",cat:"transition-metal",phase:"solid",period:4,group:3,ec:"2,8,9,2",melt:"1541°C",boil:"2836°C",discovered:"1879",by:"Lars Nilson",fact:"Named after Scandinavia — it's used in aluminium alloys for aerospace and high-performance sports equipment."},
+  {z:22,sym:"Ti",name:"Titanium",lat:"Titanium",mass:"47.87",cat:"transition-metal",phase:"solid",period:4,group:4,ec:"2,8,10,2",melt:"1668°C",boil:"3287°C",discovered:"1791",by:"William Gregor",fact:"As strong as steel but 45% lighter — titanium is used in jet engines, spacecraft, and hip implants."},
+  {z:23,sym:"V",name:"Vanadium",lat:"Vanadium",mass:"50.94",cat:"transition-metal",phase:"solid",period:4,group:5,ec:"2,8,11,2",melt:"1910°C",boil:"3407°C",discovered:"1801",by:"Andrés del Río",fact:"Named after Vanadis, the Norse goddess of beauty — sea squirts concentrate it far more than seawater."},
+  {z:24,sym:"Cr",name:"Chromium",lat:"Chromium",mass:"52.00",cat:"transition-metal",phase:"solid",period:4,group:6,ec:"2,8,13,1",melt:"1907°C",boil:"2671°C",discovered:"1798",by:"Louis Vauquelin",fact:"Named from the Greek 'chroma' (colour) — it gives rubies red and emeralds green."},
+  {z:25,sym:"Mn",name:"Manganese",lat:"Manganum",mass:"54.94",cat:"transition-metal",phase:"solid",period:4,group:7,ec:"2,8,13,2",melt:"1246°C",boil:"2061°C",discovered:"1774",by:"Johan Gahn",fact:"Essential for photosynthesis — plants use manganese to split water molecules and release oxygen."},
+  {z:26,sym:"Fe",name:"Iron",lat:"Ferrum",mass:"55.85",cat:"transition-metal",phase:"solid",period:4,group:8,ec:"2,8,14,2",melt:"1538°C",boil:"2861°C",discovered:"prehistoric",by:"Known since antiquity",fact:"Earth's core is mostly iron — it generates our magnetic field that protects life from solar radiation."},
+  {z:27,sym:"Co",name:"Cobalt",lat:"Cobaltum",mass:"58.93",cat:"transition-metal",phase:"solid",period:4,group:9,ec:"2,8,15,2",melt:"1495°C",boil:"2927°C",discovered:"1735",by:"Georg Brandt",fact:"The brilliant blue in medieval stained glass and ancient Chinese ceramics comes from cobalt."},
+  {z:28,sym:"Ni",name:"Nickel",lat:"Niccolum",mass:"58.69",cat:"transition-metal",phase:"solid",period:4,group:10,ec:"2,8,16,2",melt:"1455°C",boil:"2913°C",discovered:"1751",by:"Axel Cronstedt",fact:"Earth's core contains abundant nickel — and it's in every US 5-cent coin."},
+  {z:29,sym:"Cu",name:"Copper",lat:"Cuprum",mass:"63.55",cat:"transition-metal",phase:"solid",period:4,group:11,ec:"2,8,18,1",melt:"1085°C",boil:"2562°C",discovered:"prehistoric",by:"Known since antiquity",fact:"Used by humans for 10,000 years — copper naturally kills bacteria on contact (oligodynamic effect)."},
+  {z:30,sym:"Zn",name:"Zinc",lat:"Zincum",mass:"65.38",cat:"transition-metal",phase:"solid",period:4,group:12,ec:"2,8,18,2",melt:"420°C",boil:"907°C",discovered:"1746",by:"Andreas Marggraf",fact:"Galvanised steel is iron coated with zinc — it protects everything from cars to bridges from rust."},
+  {z:31,sym:"Ga",name:"Gallium",lat:"Gallium",mass:"69.72",cat:"post-transition",phase:"solid",period:4,group:13,ec:"2,8,18,3",melt:"30°C",boil:"2204°C",discovered:"1875",by:"Paul Lecoq de Boisbaudran",fact:"Gallium melts in your hand at 30°C — the LEDs lighting your screen likely contain gallium nitride."},
+  {z:32,sym:"Ge",name:"Germanium",lat:"Germanium",mass:"72.63",cat:"metalloid",phase:"solid",period:4,group:14,ec:"2,8,18,4",melt:"938°C",boil:"2820°C",discovered:"1886",by:"Clemens Winkler",fact:"Predicted by Mendeleev before its discovery — its properties matched his 'eka-silicon' almost perfectly."},
+  {z:33,sym:"As",name:"Arsenic",lat:"Arsenicum",mass:"74.92",cat:"metalloid",phase:"solid",period:4,group:15,ec:"2,8,18,5",melt:"817°C",boil:"614°C",discovered:"1250",by:"Albertus Magnus",fact:"Medieval 'inheritance powder' — yet in tiny doses it was once used to treat syphilis and leukaemia."},
+  {z:34,sym:"Se",name:"Selenium",lat:"Selenium",mass:"78.97",cat:"nonmetal",phase:"solid",period:4,group:16,ec:"2,8,18,6",melt:"221°C",boil:"685°C",discovered:"1817",by:"Berzelius & Gahn",fact:"Named after Selene, goddess of the Moon — it's an essential trace nutrient in Brazil nuts."},
+  {z:35,sym:"Br",name:"Bromine",lat:"Bromum",mass:"79.90",cat:"halogen",phase:"liquid",period:4,group:17,ec:"2,8,18,7",melt:"-7°C",boil:"59°C",discovered:"1826",by:"Antoine Balard",fact:"One of only two elements liquid at room temperature — its name comes from Greek 'bromos' meaning stench."},
+  {z:36,sym:"Kr",name:"Krypton",lat:"Krypton",mass:"83.80",cat:"noble-gas",phase:"gas",period:4,group:18,ec:"2,8,18,8",melt:"-157°C",boil:"-153°C",discovered:"1898",by:"Ramsay & Travers",fact:"Named from Greek 'kryptos' (hidden) — krypton fluoride lasers can etch intricate patterns on microchips."},
+  {z:37,sym:"Rb",name:"Rubidium",lat:"Rubidium",mass:"85.47",cat:"alkali-metal",phase:"solid",period:5,group:1,ec:"2,8,18,8,1",melt:"39°C",boil:"688°C",discovered:"1861",by:"Bunsen & Kirchhoff",fact:"Discovered by its deep red spectral lines — its near-perfect atomic clock accuracy defines the second."},
+  {z:38,sym:"Sr",name:"Strontium",lat:"Strontium",mass:"87.62",cat:"alkaline-earth",phase:"solid",period:5,group:2,ec:"2,8,18,8,2",melt:"777°C",boil:"1382°C",discovered:"1790",by:"Adair Crawford",fact:"The brilliant crimson in fireworks and flares comes from strontium salts burning brightly."},
+  {z:39,sym:"Y",name:"Yttrium",lat:"Yttrium",mass:"88.91",cat:"transition-metal",phase:"solid",period:5,group:3,ec:"2,8,18,9,2",melt:"1522°C",boil:"3345°C",discovered:"1794",by:"Johan Gadolin",fact:"Named after Ytterby, Sweden — a quarry that also gave names to erbium, terbium, and ytterbium."},
+  {z:40,sym:"Zr",name:"Zirconium",lat:"Zirconium",mass:"91.22",cat:"transition-metal",phase:"solid",period:5,group:4,ec:"2,8,18,10,2",melt:"1855°C",boil:"4409°C",discovered:"1789",by:"Martin Heinrich Klaproth",fact:"Cubic zirconia is a diamond simulant — real zirconium's low neutron absorption makes it perfect for nuclear reactors."},
+  {z:41,sym:"Nb",name:"Niobium",lat:"Niobium",mass:"92.91",cat:"transition-metal",phase:"solid",period:5,group:5,ec:"2,8,18,12,1",melt:"2477°C",boil:"4744°C",discovered:"1801",by:"Charles Hatchett",fact:"MRI machines use superconducting niobium-titanium magnets — producing the world's strongest magnetic fields."},
+  {z:42,sym:"Mo",name:"Molybdenum",lat:"Molybdaenum",mass:"95.96",cat:"transition-metal",phase:"solid",period:5,group:6,ec:"2,8,18,13,1",melt:"2623°C",boil:"4639°C",discovered:"1781",by:"Carl Wilhelm Scheele",fact:"Nitrogen-fixing bacteria use a molybdenum enzyme to turn atmospheric nitrogen into plant food."},
+  {z:43,sym:"Tc",name:"Technetium",lat:"Technetium",mass:"(98)",cat:"transition-metal",phase:"solid",period:5,group:7,ec:"2,8,18,13,2",melt:"2157°C",boil:"4265°C",discovered:"1937",by:"Perrier & Segrè",fact:"The first artificial element — no stable isotopes exist, yet Tc-99m is used in 40 million medical scans yearly."},
+  {z:44,sym:"Ru",name:"Ruthenium",lat:"Ruthenium",mass:"101.1",cat:"transition-metal",phase:"solid",period:5,group:8,ec:"2,8,18,15,1",melt:"2334°C",boil:"4150°C",discovered:"1844",by:"Karl Ernst Claus",fact:"Named after Ruthenia (Russia) — its compounds can convert sunlight into electricity in dye-sensitized solar cells."},
+  {z:45,sym:"Rh",name:"Rhodium",lat:"Rhodium",mass:"102.9",cat:"transition-metal",phase:"solid",period:5,group:9,ec:"2,8,18,16,1",melt:"1964°C",boil:"3695°C",discovered:"1803",by:"William Hyde Wollaston",fact:"Rarer than platinum — the catalytic converters in cars use rhodium to neutralise toxic exhaust gases."},
+  {z:46,sym:"Pd",name:"Palladium",lat:"Palladium",mass:"106.4",cat:"transition-metal",phase:"solid",period:5,group:10,ec:"2,8,18,18",melt:"1555°C",boil:"2963°C",discovered:"1803",by:"William Hyde Wollaston",fact:"Palladium can absorb 900 times its own volume of hydrogen — making it useful for hydrogen storage and purification."},
+  {z:47,sym:"Ag",name:"Silver",lat:"Argentum",mass:"107.9",cat:"transition-metal",phase:"solid",period:5,group:11,ec:"2,8,18,18,1",melt:"962°C",boil:"2162°C",discovered:"prehistoric",by:"Known since antiquity",fact:"Silver has the highest electrical conductivity of all metals and is naturally antimicrobial."},
+  {z:48,sym:"Cd",name:"Cadmium",lat:"Cadmium",mass:"112.4",cat:"transition-metal",phase:"solid",period:5,group:12,ec:"2,8,18,18,2",melt:"321°C",boil:"767°C",discovered:"1817",by:"Friedrich Stromeyer",fact:"Cadmium sulphide is a vivid yellow pigment used by Matisse and Van Gogh in their paintings."},
+  {z:49,sym:"In",name:"Indium",lat:"Indium",mass:"114.8",cat:"post-transition",phase:"solid",period:5,group:13,ec:"2,8,18,18,3",melt:"157°C",boil:"2072°C",discovered:"1863",by:"Reich & Richter",fact:"Touch screens contain indium tin oxide — a transparent conductor that makes modern devices possible."},
+  {z:50,sym:"Sn",name:"Tin",lat:"Stannum",mass:"118.7",cat:"post-transition",phase:"solid",period:5,group:14,ec:"2,8,18,18,4",melt:"232°C",boil:"2602°C",discovered:"prehistoric",by:"Known since antiquity",fact:"Bronze — the alloy that launched an era of human civilisation — is copper and tin combined."},
+  {z:51,sym:"Sb",name:"Antimony",lat:"Stibium",mass:"121.8",cat:"metalloid",phase:"solid",period:5,group:15,ec:"2,8,18,18,5",melt:"631°C",boil:"1587°C",discovered:"prehistoric",by:"Known since antiquity",fact:"Kohl eyeliner in ancient Egypt used antimony sulfide — its flame-retardant properties protect plastics today."},
+  {z:52,sym:"Te",name:"Tellurium",lat:"Tellurium",mass:"127.6",cat:"metalloid",phase:"solid",period:5,group:16,ec:"2,8,18,18,6",melt:"450°C",boil:"988°C",discovered:"1783",by:"Franz-Joseph Müller",fact:"Named after Tellus, Earth goddess — even trace amounts make your breath smell of garlic for days."},
+  {z:53,sym:"I",name:"Iodine",lat:"Iodum",mass:"126.9",cat:"halogen",phase:"solid",period:5,group:17,ec:"2,8,18,18,7",melt:"114°C",boil:"184°C",discovered:"1811",by:"Bernard Courtois",fact:"Your thyroid gland concentrates iodine — a deficiency causes goitre, making it one of the most preventable diseases."},
+  {z:54,sym:"Xe",name:"Xenon",lat:"Xenon",mass:"131.3",cat:"noble-gas",phase:"gas",period:5,group:18,ec:"2,8,18,18,8",melt:"-112°C",boil:"-108°C",discovered:"1898",by:"Ramsay & Travers",fact:"Ion drives in spacecraft use xenon ions propelled by electric fields — highly efficient for deep space travel."},
+  {z:55,sym:"Cs",name:"Caesium",lat:"Caesium",mass:"132.9",cat:"alkali-metal",phase:"solid",period:6,group:1,ec:"2,8,18,18,8,1",melt:"28°C",boil:"671°C",discovered:"1860",by:"Bunsen & Kirchhoff",fact:"The SI second is defined by caesium-133 atom oscillations — the most accurate timekeepers ever made."},
+  {z:56,sym:"Ba",name:"Barium",lat:"Barium",mass:"137.3",cat:"alkaline-earth",phase:"solid",period:6,group:2,ec:"2,8,18,18,8,2",melt:"727°C",boil:"1870°C",discovered:"1808",by:"Humphry Davy",fact:"Barium sulphate is swallowed before stomach X-rays — its opacity to X-rays creates vivid images of the gut."},
+  {z:57,sym:"La",name:"Lanthanum",lat:"Lanthanum",mass:"138.9",cat:"lanthanide",phase:"solid",period:6,group:3,ec:"2,8,18,18,9,2",melt:"920°C",boil:"3464°C",discovered:"1839",by:"Carl Mosander",fact:"Camera and telescope lenses use lanthanum oxide to achieve exceptional clarity and reduce aberrations."},
+  {z:58,sym:"Ce",name:"Cerium",lat:"Cerium",mass:"140.1",cat:"lanthanide",phase:"solid",period:6,group:null,ec:"2,8,18,19,9,2",melt:"798°C",boil:"3443°C",discovered:"1803",by:"Berzelius & Hisinger",fact:"The most abundant rare earth — cerium oxide polishes glass and LCD screens, and cleans catalytic converters."},
+  {z:59,sym:"Pr",name:"Praseodymium",lat:"Praseodymium",mass:"140.9",cat:"lanthanide",phase:"solid",period:6,group:null,ec:"2,8,18,21,8,2",melt:"931°C",boil:"3520°C",discovered:"1885",by:"Carl Auer von Welsbach",fact:"Its name means 'green twin' — praseodymium gives the striking green to goggles used by glassblowers."},
+  {z:60,sym:"Nd",name:"Neodymium",lat:"Neodymium",mass:"144.2",cat:"lanthanide",phase:"solid",period:6,group:null,ec:"2,8,18,22,8,2",melt:"1016°C",boil:"3074°C",discovered:"1885",by:"Carl Auer von Welsbach",fact:"Neodymium magnets are the strongest permanent magnets — powering electric cars, wind turbines and earphones."},
+  {z:61,sym:"Pm",name:"Promethium",lat:"Promethium",mass:"(145)",cat:"lanthanide",phase:"solid",period:6,group:null,ec:"2,8,18,23,8,2",melt:"1042°C",boil:"3000°C",discovered:"1945",by:"Marinsky, Glendenin & Coryell",fact:"Named after Prometheus — the only lanthanide with no stable isotopes, all produced artificially."},
+  {z:62,sym:"Sm",name:"Samarium",lat:"Samarium",mass:"150.4",cat:"lanthanide",phase:"solid",period:6,group:null,ec:"2,8,18,24,8,2",melt:"1072°C",boil:"1794°C",discovered:"1879",by:"Paul Lecoq de Boisbaudran",fact:"Samarium-cobalt magnets work at extreme temperatures — used in precision guided missiles and high-performance motors."},
+  {z:63,sym:"Eu",name:"Europium",lat:"Europium",mass:"152.0",cat:"lanthanide",phase:"solid",period:6,group:null,ec:"2,8,18,25,8,2",melt:"822°C",boil:"1596°C",discovered:"1901",by:"Eugène-Anatole Demarçay",fact:"Euro banknotes contain europium phosphors that glow red under UV light — an anti-counterfeiting measure."},
+  {z:64,sym:"Gd",name:"Gadolinium",lat:"Gadolinium",mass:"157.2",cat:"lanthanide",phase:"solid",period:6,group:null,ec:"2,8,18,25,9,2",melt:"1313°C",boil:"3273°C",discovered:"1880",by:"Jean Charles Galissard de Marignac",fact:"Gadolinium contrast agents injected before MRI scans make soft tissue abnormalities dramatically visible."},
+  {z:65,sym:"Tb",name:"Terbium",lat:"Terbium",mass:"158.9",cat:"lanthanide",phase:"solid",period:6,group:null,ec:"2,8,18,27,8,2",melt:"1356°C",boil:"3230°C",discovered:"1843",by:"Carl Mosander",fact:"The green phosphor in fluorescent lights and white LEDs relies on terbium compounds."},
+  {z:66,sym:"Dy",name:"Dysprosium",lat:"Dysprosium",mass:"162.5",cat:"lanthanide",phase:"solid",period:6,group:null,ec:"2,8,18,28,8,2",melt:"1412°C",boil:"2567°C",discovered:"1886",by:"Paul Lecoq de Boisbaudran",fact:"Added to neodymium magnets in electric vehicle motors to keep them working at high engine temperatures."},
+  {z:67,sym:"Ho",name:"Holmium",lat:"Holmium",mass:"164.9",cat:"lanthanide",phase:"solid",period:6,group:null,ec:"2,8,18,29,8,2",melt:"1474°C",boil:"2700°C",discovered:"1878",by:"Marc Delafontaine",fact:"Has the strongest magnetic moment of all elements — holmium lasers are used in kidney stone surgery."},
+  {z:68,sym:"Er",name:"Erbium",lat:"Erbium",mass:"167.3",cat:"lanthanide",phase:"solid",period:6,group:null,ec:"2,8,18,30,8,2",melt:"1529°C",boil:"2868°C",discovered:"1843",by:"Carl Mosander",fact:"Erbium-doped fibre amplifiers (EDFAs) boost internet signals across thousands of kilometres of submarine cables."},
+  {z:69,sym:"Tm",name:"Thulium",lat:"Thulium",mass:"168.9",cat:"lanthanide",phase:"solid",period:6,group:null,ec:"2,8,18,31,8,2",melt:"1545°C",boil:"1950°C",discovered:"1879",by:"Per Teodor Cleve",fact:"Named after Thule, the mythical northernmost land — thulium is the rarest of the naturally occurring lanthanides."},
+  {z:70,sym:"Yb",name:"Ytterbium",lat:"Ytterbium",mass:"173.0",cat:"lanthanide",phase:"solid",period:6,group:null,ec:"2,8,18,32,8,2",melt:"824°C",boil:"1196°C",discovered:"1878",by:"Jean Charles Galissard de Marignac",fact:"Ytterbium optical lattice clocks are so precise they'd lose just one second in 10 billion years."},
+  {z:71,sym:"Lu",name:"Lutetium",lat:"Lutetium",mass:"175.0",cat:"lanthanide",phase:"solid",period:6,group:3,ec:"2,8,18,32,9,2",melt:"1663°C",boil:"3402°C",discovered:"1907",by:"Georges Urbain",fact:"The heaviest and hardest lanthanide — lutetium aluminium garnet crystals are used in PET cancer scanners."},
+  {z:72,sym:"Hf",name:"Hafnium",lat:"Hafnium",mass:"178.5",cat:"transition-metal",phase:"solid",period:6,group:4,ec:"2,8,18,32,10,2",melt:"2233°C",boil:"4603°C",discovered:"1923",by:"Coster & von Hevesy",fact:"Always found with zirconium and nearly identical — Intel uses hafnium oxide in modern transistors."},
+  {z:73,sym:"Ta",name:"Tantalum",lat:"Tantalum",mass:"180.9",cat:"transition-metal",phase:"solid",period:6,group:5,ec:"2,8,18,32,11,2",melt:"3017°C",boil:"5458°C",discovered:"1802",by:"Anders Ekeberg",fact:"Your phone's capacitors likely contain tantalum from coltan ore — raising complex ethical mining questions."},
+  {z:74,sym:"W",name:"Tungsten",lat:"Wolframium",mass:"183.8",cat:"transition-metal",phase:"solid",period:6,group:6,ec:"2,8,18,32,12,2",melt:"3422°C",boil:"5555°C",discovered:"1783",by:"Juan & Fausto d'Elhuyar",fact:"The highest melting point of all metals — incandescent bulb filaments burned tungsten at 2500°C."},
+  {z:75,sym:"Re",name:"Rhenium",lat:"Rhenium",mass:"186.2",cat:"transition-metal",phase:"solid",period:6,group:7,ec:"2,8,18,32,13,2",melt:"3186°C",boil:"5596°C",discovered:"1925",by:"Noddack, Tacke & Berg",fact:"One of the rarest elements — jet engine turbine blades are made from single crystal superalloys containing rhenium."},
+  {z:76,sym:"Os",name:"Osmium",lat:"Osmium",mass:"190.2",cat:"transition-metal",phase:"solid",period:6,group:8,ec:"2,8,18,32,14,2",melt:"3033°C",boil:"5012°C",discovered:"1803",by:"Smithson Tennant",fact:"The densest naturally occurring element — a cubic centimetre of osmium weighs over 22 grams."},
+  {z:77,sym:"Ir",name:"Iridium",lat:"Iridium",mass:"192.2",cat:"transition-metal",phase:"solid",period:6,group:9,ec:"2,8,18,32,15,2",melt:"2446°C",boil:"4428°C",discovered:"1803",by:"Smithson Tennant",fact:"A global layer of iridium-rich clay marks the asteroid impact that killed the dinosaurs 66 million years ago."},
+  {z:78,sym:"Pt",name:"Platinum",lat:"Platinum",mass:"195.1",cat:"transition-metal",phase:"solid",period:6,group:10,ec:"2,8,18,32,17,1",melt:"1768°C",boil:"3825°C",discovered:"1735",by:"Antonio de Ulloa",fact:"The kilogram was defined by a platinum-iridium cylinder until 2019 — when it was redefined by a physics constant."},
+  {z:79,sym:"Au",name:"Gold",lat:"Aurum",mass:"197.0",cat:"transition-metal",phase:"solid",period:6,group:11,ec:"2,8,18,32,18,1",melt:"1064°C",boil:"2856°C",discovered:"prehistoric",by:"Known since antiquity",fact:"All gold on Earth was formed in neutron star collisions and delivered by asteroid impacts 4 billion years ago."},
+  {z:80,sym:"Hg",name:"Mercury",lat:"Hydrargyrum",mass:"200.6",cat:"transition-metal",phase:"liquid",period:6,group:12,ec:"2,8,18,32,18,2",melt:"-39°C",boil:"357°C",discovered:"prehistoric",by:"Known since antiquity",fact:"One of only two elements liquid at room temperature — ancient miners used mercury to extract gold from ore."},
+  {z:81,sym:"Tl",name:"Thallium",lat:"Thallium",mass:"204.4",cat:"post-transition",phase:"solid",period:6,group:13,ec:"2,8,18,32,18,3",melt:"304°C",boil:"1473°C",discovered:"1861",by:"William Crookes",fact:"Named after Greek 'thallos' (green shoot) — thallium-201 is used in cardiac stress test nuclear imaging."},
+  {z:82,sym:"Pb",name:"Lead",lat:"Plumbum",mass:"207.2",cat:"post-transition",phase:"solid",period:6,group:14,ec:"2,8,18,32,18,4",melt:"328°C",boil:"1749°C",discovered:"prehistoric",by:"Known since antiquity",fact:"All stable isotopes of elements heavier than lead are actually radioactive — lead is the final stable destination."},
+  {z:83,sym:"Bi",name:"Bismuth",lat:"Bismuthum",mass:"209.0",cat:"post-transition",phase:"solid",period:6,group:15,ec:"2,8,18,32,18,5",melt:"271°C",boil:"1564°C",discovered:"1753",by:"Claude François Geoffroy",fact:"Bismuth forms beautiful iridescent hopper crystals — and is the active ingredient in Pepto-Bismol."},
+  {z:84,sym:"Po",name:"Polonium",lat:"Polonium",mass:"(209)",cat:"post-transition",phase:"solid",period:6,group:16,ec:"2,8,18,32,18,6",melt:"254°C",boil:"962°C",discovered:"1898",by:"Marie & Pierre Curie",fact:"Named after Poland by Marie Curie, who was born there — polonium-210 is over a billion times more toxic than HCN."},
+  {z:85,sym:"At",name:"Astatine",lat:"Astatinum",mass:"(210)",cat:"halogen",phase:"solid",period:6,group:17,ec:"2,8,18,32,18,7",melt:"302°C",boil:"337°C",discovered:"1940",by:"Corson, MacKenzie & Segrè",fact:"The rarest naturally occurring element — at any moment, less than 1 gram of astatine exists in Earth's crust."},
+  {z:86,sym:"Rn",name:"Radon",lat:"Radon",mass:"(222)",cat:"noble-gas",phase:"gas",period:6,group:18,ec:"2,8,18,32,18,8",melt:"-71°C",boil:"-62°C",discovered:"1900",by:"Friedrich Ernst Dorn",fact:"A radioactive gas that seeps from uranium-bearing rocks — it's the second leading cause of lung cancer."},
+  {z:87,sym:"Fr",name:"Francium",lat:"Francium",mass:"(223)",cat:"alkali-metal",phase:"solid",period:7,group:1,ec:"2,8,18,32,18,8,1",melt:"27°C",boil:"677°C",discovered:"1939",by:"Marguerite Perey",fact:"Named by and for France's Marguerite Perey — only a few thousand francium atoms exist on Earth at any time."},
+  {z:88,sym:"Ra",name:"Radium",lat:"Radium",mass:"(226)",cat:"alkaline-earth",phase:"solid",period:7,group:2,ec:"2,8,18,32,18,8,2",melt:"700°C",boil:"1737°C",discovered:"1898",by:"Marie & Pierre Curie",fact:"Marie Curie kept radium by her bedside and her notebooks are still so radioactive they're stored in lead boxes."},
+  {z:89,sym:"Ac",name:"Actinium",lat:"Actinium",mass:"(227)",cat:"actinide",phase:"solid",period:7,group:3,ec:"2,8,18,32,18,9,2",melt:"1050°C",boil:"3198°C",discovered:"1899",by:"André-Louis Debierne",fact:"Named from the Greek 'aktinos' (ray) — it glows blue in the dark due to its intense radioactivity."},
+  {z:90,sym:"Th",name:"Thorium",lat:"Thorium",mass:"232.0",cat:"actinide",phase:"solid",period:7,group:null,ec:"2,8,18,32,18,10,2",melt:"1750°C",boil:"4788°C",discovered:"1829",by:"Jöns Jacob Berzelius",fact:"Named after Thor, god of thunder — thorium is three times more abundant than uranium and could fuel future reactors."},
+  {z:91,sym:"Pa",name:"Protactinium",lat:"Protactinium",mass:"231.0",cat:"actinide",phase:"solid",period:7,group:null,ec:"2,8,18,32,20,9,2",melt:"1568°C",boil:"4027°C",discovered:"1913",by:"Fajans & Göhring",fact:"One of the rarest and most expensive naturally occurring elements — its name means 'parent of actinium'."},
+  {z:92,sym:"U",name:"Uranium",lat:"Uranium",mass:"238.0",cat:"actinide",phase:"solid",period:7,group:null,ec:"2,8,18,32,21,9,2",melt:"1135°C",boil:"4131°C",discovered:"1789",by:"Martin Heinrich Klaproth",fact:"One gram of uranium contains as much energy as 3 tonnes of coal — and uranium glass glows vivid green under UV."},
+  {z:93,sym:"Np",name:"Neptunium",lat:"Neptunium",mass:"(237)",cat:"actinide",phase:"solid",period:7,group:null,ec:"2,8,18,32,22,9,2",melt:"644°C",boil:"4000°C",discovered:"1940",by:"McMillan & Abelson",fact:"First transuranium element synthesized — named after Neptune, the next planet after Uranus (uranium)."},
+  {z:94,sym:"Pu",name:"Plutonium",lat:"Plutonium",mass:"(244)",cat:"actinide",phase:"solid",period:7,group:null,ec:"2,8,18,32,24,8,2",melt:"640°C",boil:"3228°C",discovered:"1940",by:"Seaborg, McMillan & team",fact:"Voyager 1, now in interstellar space, has been powered by plutonium-238 heat since 1977."},
+  {z:95,sym:"Am",name:"Americium",lat:"Americium",mass:"(243)",cat:"actinide",phase:"solid",period:7,group:null,ec:"2,8,18,32,25,8,2",melt:"1176°C",boil:"2011°C",discovered:"1944",by:"Glenn T. Seaborg & team",fact:"Smoke detectors in your home likely contain a tiny amount of americium-241 — it ionises air to detect smoke."},
+  {z:96,sym:"Cm",name:"Curium",lat:"Curium",mass:"(247)",cat:"actinide",phase:"solid",period:7,group:null,ec:"2,8,18,32,25,9,2",melt:"1345°C",boil:"3110°C",discovered:"1944",by:"Seaborg, James & Ghiorso",fact:"Named after Pierre and Marie Curie — curium powers the Mars rovers' alpha particle X-ray spectrometers."},
+  {z:97,sym:"Bk",name:"Berkelium",lat:"Berkelium",mass:"(247)",cat:"actinide",phase:"solid",period:7,group:null,ec:"2,8,18,32,27,8,2",melt:"986°C",boil:"2627°C",discovered:"1949",by:"Thompson, Ghiorso & Seaborg",fact:"Named after Berkeley, California — only about a gram has ever been produced in total across all history."},
+  {z:98,sym:"Cf",name:"Californium",lat:"Californium",mass:"(251)",cat:"actinide",phase:"solid",period:7,group:null,ec:"2,8,18,32,28,8,2",melt:"900°C",boil:"1470°C",discovered:"1950",by:"Thompson, Street, Ghiorso & Seaborg",fact:"Californium-252 is used to start up nuclear reactors — and to treat certain hard-to-reach tumours."},
+  {z:99,sym:"Es",name:"Einsteinium",lat:"Einsteinium",mass:"(252)",cat:"actinide",phase:"solid",period:7,group:null,ec:"2,8,18,32,29,8,2",melt:"860°C",boil:"996°C",discovered:"1952",by:"Ghiorso & team",fact:"Discovered in fallout from the first hydrogen bomb test — named after Albert Einstein."},
+  {z:100,sym:"Fm",name:"Fermium",lat:"Fermium",mass:"(257)",cat:"actinide",phase:"solid",period:7,group:null,ec:"2,8,18,32,30,8,2",melt:"1527°C",boil:"unknown",discovered:"1952",by:"Ghiorso & team",fact:"Also discovered in hydrogen bomb fallout — named after Enrico Fermi, architect of the first nuclear reactor."},
+  {z:101,sym:"Md",name:"Mendelevium",lat:"Mendelevium",mass:"(258)",cat:"actinide",phase:"solid",period:7,group:null,ec:"2,8,18,32,31,8,2",melt:"827°C",boil:"unknown",discovered:"1955",by:"Ghiorso & team",fact:"Named after Dmitri Mendeleev, who created the periodic table — fitting that an element bears his name."},
+  {z:102,sym:"No",name:"Nobelium",lat:"Nobelium",mass:"(259)",cat:"actinide",phase:"solid",period:7,group:null,ec:"2,8,18,32,32,8,2",melt:"827°C",boil:"unknown",discovered:"1966",by:"Joint Institute for Nuclear Research",fact:"Named after Alfred Nobel — its discovery was disputed between Swedish and Russian teams for decades."},
+  {z:103,sym:"Lr",name:"Lawrencium",lat:"Lawrencium",mass:"(266)",cat:"actinide",phase:"solid",period:7,group:3,ec:"2,8,18,32,32,8,3",melt:"1627°C",boil:"unknown",discovered:"1961",by:"Ghiorso & team",fact:"Named after Ernest Lawrence, inventor of the cyclotron — each atom exists for only hours before decaying."},
+  {z:104,sym:"Rf",name:"Rutherfordium",lat:"Rutherfordium",mass:"(267)",cat:"transition-metal",phase:"solid",period:7,group:4,ec:"2,8,18,32,32,10,2",melt:"2100°C",boil:"5500°C",discovered:"1969",by:"Dubna & Berkeley teams",fact:"Named after Ernest Rutherford, discoverer of the atomic nucleus — only a few atoms are created at a time."},
+  {z:105,sym:"Db",name:"Dubnium",lat:"Dubnium",mass:"(268)",cat:"transition-metal",phase:"solid",period:7,group:5,ec:"2,8,18,32,32,11,2",melt:"unknown",boil:"unknown",discovered:"1970",by:"Dubna & Berkeley teams",fact:"Named after Dubna, Russia — its chemistry suggests it behaves like niobium and tantalum above it in the table."},
+  {z:106,sym:"Sg",name:"Seaborgium",lat:"Seaborgium",mass:"(271)",cat:"transition-metal",phase:"solid",period:7,group:6,ec:"2,8,18,32,32,12,2",melt:"unknown",boil:"unknown",discovered:"1974",by:"Albert Ghiorso & team",fact:"Named after Glenn Seaborg while he was still alive — he's one of very few people to have an element named for them in their lifetime."},
+  {z:107,sym:"Bh",name:"Bohrium",lat:"Bohrium",mass:"(272)",cat:"transition-metal",phase:"solid",period:7,group:7,ec:"2,8,18,32,32,13,2",melt:"unknown",boil:"unknown",discovered:"1981",by:"Peter Armbruster & team",fact:"Named after Niels Bohr — produced one atom at a time in particle accelerators, lasting just seconds."},
+  {z:108,sym:"Hs",name:"Hassium",lat:"Hassium",mass:"(270)",cat:"transition-metal",phase:"solid",period:7,group:8,ec:"2,8,18,32,32,14,2",melt:"unknown",boil:"unknown",discovered:"1984",by:"Peter Armbruster & team",fact:"Named after the German state of Hesse — Hs-269 has a half-life of about 16 seconds, the longest of its isotopes."},
+  {z:109,sym:"Mt",name:"Meitnerium",lat:"Meitnerium",mass:"(276)",cat:"unknown",phase:"unknown",period:7,group:9,ec:"2,8,18,32,32,15,2",melt:"unknown",boil:"unknown",discovered:"1982",by:"Peter Armbruster & team",fact:"Named after Lise Meitner, who co-discovered nuclear fission but was unjustly excluded from the Nobel Prize."},
+  {z:110,sym:"Ds",name:"Darmstadtium",lat:"Darmstadtium",mass:"(281)",cat:"unknown",phase:"unknown",period:7,group:10,ec:"2,8,18,32,32,17,1",melt:"unknown",boil:"unknown",discovered:"1994",by:"Peter Armbruster & team",fact:"Named after Darmstadt, Germany — only a handful of atoms have ever been created in any experiment."},
+  {z:111,sym:"Rg",name:"Roentgenium",lat:"Roentgenium",mass:"(280)",cat:"unknown",phase:"unknown",period:7,group:11,ec:"2,8,18,32,32,18,1",melt:"unknown",boil:"unknown",discovered:"1994",by:"GSI Darmstadt team",fact:"Named after Wilhelm Röntgen, discoverer of X-rays — Rg's most stable isotope has a half-life of 26 seconds."},
+  {z:112,sym:"Cn",name:"Copernicium",lat:"Copernicium",mass:"(285)",cat:"transition-metal",phase:"unknown",period:7,group:12,ec:"2,8,18,32,32,18,2",melt:"unknown",boil:"unknown",discovered:"1996",by:"GSI Darmstadt team",fact:"Named after Copernicus — calculations suggest copernicium might behave as a gas at room temperature due to relativistic effects."},
+  {z:113,sym:"Nh",name:"Nihonium",lat:"Nihonium",mass:"(284)",cat:"post-transition",phase:"unknown",period:7,group:13,ec:"2,8,18,32,32,18,3",melt:"unknown",boil:"unknown",discovered:"2004",by:"RIKEN team, Japan",fact:"The first element discovered in Asia — named after Nihon (Japan), the country where it was created."},
+  {z:114,sym:"Fl",name:"Flerovium",lat:"Flerovium",mass:"(289)",cat:"post-transition",phase:"unknown",period:7,group:14,ec:"2,8,18,32,32,18,4",melt:"unknown",boil:"unknown",discovered:"1999",by:"Dubna & Livermore teams",fact:"Named after Flerov Laboratory — may be surprisingly inert due to relativistic effects, behaving like a noble gas."},
+  {z:115,sym:"Mc",name:"Moscovium",lat:"Moscovium",mass:"(288)",cat:"post-transition",phase:"unknown",period:7,group:15,ec:"2,8,18,32,32,18,5",melt:"unknown",boil:"unknown",discovered:"2004",by:"Dubna & Livermore teams",fact:"Named after Moscow Oblast, Russia — its alpha decay produces nihonium atoms, another synthetic element."},
+  {z:116,sym:"Lv",name:"Livermorium",lat:"Livermorium",mass:"(293)",cat:"post-transition",phase:"unknown",period:7,group:16,ec:"2,8,18,32,32,18,6",melt:"unknown",boil:"unknown",discovered:"2000",by:"Dubna & Livermore teams",fact:"Named after Lawrence Livermore National Laboratory — atoms are created just one at a time and live for milliseconds."},
+  {z:117,sym:"Ts",name:"Tennessine",lat:"Tennessine",mass:"(294)",cat:"halogen",phase:"unknown",period:7,group:17,ec:"2,8,18,32,32,18,7",melt:"unknown",boil:"unknown",discovered:"2010",by:"Dubna & Livermore teams",fact:"Named after Tennessee, home to several research universities and Oak Ridge National Laboratory."},
+  {z:118,sym:"Og",name:"Oganesson",lat:"Oganesson",mass:"(294)",cat:"noble-gas",phase:"unknown",period:7,group:18,ec:"2,8,18,32,32,18,8",melt:"unknown",boil:"unknown",discovered:"2002",by:"Dubna & Livermore teams",fact:"The heaviest known element — predicted to be a solid at room temperature, unlike all other noble gases."},
+];
+
+const CAT_COLORS = {
+  "alkali-metal": "var(--c-alkali)",
+  "alkaline-earth": "var(--c-alkali-earth)",
+  "transition-metal": "var(--c-transition)",
+  "post-transition": "var(--c-post)",
+  "metalloid": "var(--c-metalloid)",
+  "nonmetal": "var(--c-nonmetal)",
+  "halogen": "var(--c-halogen)",
+  "noble-gas": "var(--c-noble)",
+  "lanthanide": "var(--c-lanthanide)",
+  "actinide": "var(--c-actinide)",
+  "unknown": "var(--c-unknown)",
+};
+
+const CAT_LABELS = {
+  "alkali-metal": "Alkali Metal",
+  "alkaline-earth": "Alkaline Earth Metal",
+  "transition-metal": "Transition Metal",
+  "post-transition": "Post-Transition Metal",
+  "metalloid": "Metalloid",
+  "nonmetal": "Nonmetal",
+  "halogen": "Halogen",
+  "noble-gas": "Noble Gas",
+  "lanthanide": "Lanthanide",
+  "actinide": "Actinide",
+  "unknown": "Unknown",
+};
+
+// ============================================================
+// GRID LAYOUT — defines each cell position [period, group] or special
+// ============================================================
+// Standard layout: 7 periods × 18 groups + f-block rows
+// ============================================================
+
+const GRID = document.getElementById('periodic-grid');
+
+function buildGrid() {
+  // Group header row
+  GRID.appendChild(makeEmpty()); // period label spot
+  for (let g = 1; g <= 18; g++) {
+    const d = document.createElement('div');
+    d.className = 'group-label';
+    d.textContent = g;
+    d.style.gridColumn = g + 1;
+    GRID.appendChild(d);
+  }
+
+  // Map elements by [period, group]
+  const byPos = {};
+  ELEMENTS.forEach(el => {
+    if (el.group !== null) {
+      byPos[`${el.period},${el.group}`] = el;
+    }
+  });
+
+  // f-block by period+order
+  const lanthanides = ELEMENTS.filter(e => e.cat === 'lanthanide').sort((a,b) => a.z - b.z);
+  const actinides   = ELEMENTS.filter(e => e.cat === 'actinide').sort((a,b) => a.z - b.z);
+
+  for (let p = 1; p <= 7; p++) {
+    // Period label
+    const pl = document.createElement('div');
+    pl.className = 'period-label';
+    pl.textContent = p;
+    GRID.appendChild(pl);
+
+    for (let g = 1; g <= 18; g++) {
+      const el = byPos[`${p},${g}`];
+      if (el) {
+        GRID.appendChild(makeCell(el));
+      } else if ((p === 6 || p === 7) && g === 3) {
+        // f-block placeholder
+        const sp = document.createElement('div');
+        sp.className = 'series-spacer';
+        sp.innerHTML = p===6 ? '57–71<br>La–Lu' : '89–103<br>Ac–Lr';
+        GRID.appendChild(sp);
+      } else {
+        GRID.appendChild(makeEmpty());
+      }
+    }
+  }
+
+  // Gap row
+  const gap = document.createElement('div');
+  gap.className = 'series-row-gap';
+  GRID.appendChild(gap);
+
+  // Lanthanide row
+  const lLabel = document.createElement('div');
+  lLabel.className = 'series-section-label';
+  lLabel.textContent = 'Lanthanides';
+  GRID.appendChild(lLabel);
+  makeEmpty(); // skip col
+  lanthanides.forEach(el => GRID.appendChild(makeCell(el)));
+  // fill to 18 if needed
+  let lfilled = 2 + lanthanides.length;
+  while (lfilled < 18) { GRID.appendChild(makeEmpty()); lfilled++; }
+
+  // Actinide row
+  const aLabel = document.createElement('div');
+  aLabel.className = 'series-section-label';
+  aLabel.textContent = 'Actinides';
+  GRID.appendChild(aLabel);
+  makeEmpty();
+  actinides.forEach(el => GRID.appendChild(makeCell(el)));
+  let afilled = 2 + actinides.length;
+  while (afilled < 18) { GRID.appendChild(makeEmpty()); afilled++; }
+}
+
+function makeEmpty() {
+  const d = document.createElement('div');
+  return d;
+}
+
+function makeCell(el) {
+  const div = document.createElement('div');
+  div.className = `el cat-${el.cat}`;
+  div.dataset.z = el.z;
+  div.dataset.cat = el.cat;
+  div.dataset.phase = el.phase;
+  div.dataset.name = el.name.toLowerCase();
+  div.dataset.sym = el.sym.toLowerCase();
+
+  const phaseClass = el.phase === 'solid' ? 'phase-solid' : el.phase === 'liquid' ? 'phase-liquid' : el.phase === 'gas' ? 'phase-gas' : 'phase-unknown';
+
+  div.innerHTML = `
+    <div class="el-phase ${phaseClass}"></div>
+    <div class="el-num">${el.z}</div>
+    <div class="el-sym">${el.sym}</div>
+    <div class="el-name">${el.name}</div>
+    <div class="el-mass">${el.mass}</div>
+  `;
+
+  div.addEventListener('click', () => openModal(el));
+  div.addEventListener('mouseenter', () => { if (soundOn) playHover(); });
+
+  return div;
+}
+
+// ============================================================
+// WEB AUDIO — earthy, organic sounds
+// ============================================================
+let audioCtx = null;
+let soundOn = true;
+
+document.getElementById('sound-btn').addEventListener('click', () => {
+  soundOn = !soundOn;
+  document.getElementById('sound-btn').textContent = soundOn ? '🔊 Sound' : '🔇 Sound';
+  document.getElementById('sound-btn').classList.toggle('active', !soundOn);
+});
+
+function getAudioCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
+function playHover() {
+  try {
+    const ctx = getAudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(440 + Math.random() * 220, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(440 + Math.random() * 180, ctx.currentTime + 0.08);
+    gain.gain.setValueAtTime(0.04, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.1);
+    osc.start(ctx.currentTime);
+    osc.stop(ctx.currentTime + 0.12);
+  } catch(e) {}
+}
+
+function playClick() {
+  try {
+    const ctx = getAudioCtx();
+    // Woody thock
+    const buf = ctx.createBuffer(1, ctx.sampleRate * 0.15, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.015));
+    }
+    const src = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 320;
+    filter.Q.value = 2.5;
+    src.buffer = buf;
+    src.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+    gain.gain.setValueAtTime(0.4, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
+    src.start();
+  } catch(e) {}
+}
+
+function playCorrect() {
+  try {
+    const ctx = getAudioCtx();
+    const notes = [523.25, 659.25, 783.99];
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.type = 'triangle';
+      osc.frequency.value = freq;
+      const t = ctx.currentTime + i * 0.12;
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(0.18, t + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+      osc.start(t); osc.stop(t + 0.3);
+    });
+  } catch(e) {}
+}
+
+function playWrong() {
+  try {
+    const ctx = getAudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(220, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(110, ctx.currentTime + 0.2);
+    gain.gain.setValueAtTime(0.15, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+    osc.start(ctx.currentTime); osc.stop(ctx.currentTime + 0.28);
+  } catch(e) {}
+}
+
+// ============================================================
+// MODAL
+// ============================================================
+const overlay = document.getElementById('modal-overlay');
+document.getElementById('modal-close').addEventListener('click', closeModal);
+overlay.addEventListener('click', e => { if (e.target === overlay) closeModal(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeModal(); closeQuiz(); } });
+
+function openModal(el) {
+  if (soundOn) playClick();
+  document.getElementById('modal-symbol').textContent = el.sym;
+  document.getElementById('modal-num').textContent = `#${el.z}`;
+  document.getElementById('modal-name').textContent = el.name;
+  document.getElementById('modal-latin').textContent = el.lat !== el.name ? `Latin: ${el.lat}` : '';
+  const badge = document.getElementById('modal-category-badge');
+  badge.textContent = CAT_LABELS[el.cat] || el.cat;
+  badge.style.background = CAT_COLORS[el.cat] || 'var(--c-unknown)';
+  document.getElementById('modal-color-bar').style.background = CAT_COLORS[el.cat] || 'var(--c-unknown)';
+
+  // Electron config
+  const ecDiv = document.getElementById('modal-electron');
+  const shells = el.ec.split(',').map(Number);
+  const shellNames = ['K','L','M','N','O','P','Q'];
+  ecDiv.innerHTML = `<div style="font-size:0.78rem;color:var(--text2);margin-right:6px;text-transform:uppercase;letter-spacing:0.1em">Electron<br>Config</div>`;
+  shells.forEach((n, i) => {
+    const group = document.createElement('div');
+    group.className = 'shell-dot-group';
+    const dots = document.createElement('div');
+    dots.className = 'shell-dots';
+    for (let j = 0; j < n; j++) {
+      const d = document.createElement('div');
+      d.className = 'shell-dot';
+      d.style.opacity = 0.5 + (j / n) * 0.5;
+      dots.appendChild(d);
+    }
+    const label = document.createElement('div');
+    label.className = 'shell-label';
+    label.textContent = `${shellNames[i] || '?'} (${n})`;
+    group.appendChild(dots);
+    group.appendChild(label);
+    ecDiv.appendChild(group);
+  });
+
+  // Stats
+  document.getElementById('modal-stats').innerHTML = `
+    <div class="modal-stat"><div class="modal-stat-label">Atomic Mass</div><div class="modal-stat-value">${el.mass} u</div></div>
+    <div class="modal-stat"><div class="modal-stat-label">Phase at 25°C</div><div class="modal-stat-value">${el.phase.charAt(0).toUpperCase() + el.phase.slice(1)}</div></div>
+    <div class="modal-stat"><div class="modal-stat-label">Melting Point</div><div class="modal-stat-value">${el.melt}</div></div>
+    <div class="modal-stat"><div class="modal-stat-label">Boiling Point</div><div class="modal-stat-value">${el.boil}</div></div>
+    <div class="modal-stat"><div class="modal-stat-label">Discovered</div><div class="modal-stat-value">${el.discovered}</div></div>
+    <div class="modal-stat"><div class="modal-stat-label">Discovered by</div><div class="modal-stat-value">${el.by}</div></div>
+    <div class="modal-stat"><div class="modal-stat-label">Period / Group</div><div class="modal-stat-value">${el.period} / ${el.group || 'f-block'}</div></div>
+    <div class="modal-stat"><div class="modal-stat-label">Category</div><div class="modal-stat-value">${CAT_LABELS[el.cat]}</div></div>
+  `;
+
+  document.getElementById('modal-fact').textContent = el.fact;
+  overlay.classList.add('open');
+}
+
+function closeModal() {
+  overlay.classList.remove('open');
+}
+
+// ============================================================
+// FILTER
+// ============================================================
+let activeFilter = 'all';
+
+document.querySelectorAll('.filter-chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    if (soundOn) playClick();
+    activeFilter = chip.dataset.filter;
+    document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    applyFilter();
+  });
+});
+
+document.querySelectorAll('#legend .legend-item').forEach(item => {
+  item.addEventListener('click', () => {
+    const cat = item.dataset.cat;
+    activeFilter = activeFilter === cat ? 'all' : cat;
+    document.querySelectorAll('.filter-chip').forEach(c => {
+      c.classList.toggle('active', c.dataset.filter === activeFilter);
+    });
+    if (activeFilter === cat) {
+      document.querySelector('.filter-chip[data-filter="all"]').classList.remove('active');
+    } else {
+      document.querySelector('.filter-chip[data-filter="all"]').classList.add('active');
+    }
+    applyFilter();
+  });
+});
+
+function applyFilter(searchTerm = '') {
+  const cells = document.querySelectorAll('.el');
+  const term = searchTerm.toLowerCase().trim();
+  cells.forEach(cell => {
+    let show = true;
+    if (activeFilter !== 'all') {
+      if (['solid','liquid','gas'].includes(activeFilter)) {
+        show = cell.dataset.phase === activeFilter;
+      } else {
+        show = cell.dataset.cat === activeFilter;
+      }
+    }
+    if (term) {
+      show = show && (cell.dataset.name.includes(term) || cell.dataset.sym.includes(term) || cell.dataset.z === term);
+    }
+    cell.classList.toggle('dimmed', !show);
+    cell.classList.toggle('highlighted', show && (activeFilter !== 'all' || term !== ''));
+  });
+  if (activeFilter === 'all' && !term) {
+    cells.forEach(c => { c.classList.remove('dimmed'); c.classList.remove('highlighted'); });
+  }
+}
+
+// ============================================================
+// SEARCH
+// ============================================================
+document.getElementById('search').addEventListener('input', e => {
+  applyFilter(e.target.value);
+});
+
+// ============================================================
+// QUIZ MODE
+// ============================================================
+const quizPanel = document.getElementById('quiz-panel');
+let quizQuestions = [];
+let quizIndex = 0;
+let quizScore = 0;
+let quizAnswered = false;
+
+const QUIZ_TYPES = [
+  (el, pool) => ({
+    q: `What is the chemical symbol for <strong>${el.name}</strong>?`,
+    hint: `Atomic number: ${el.z}`,
+    correct: el.sym,
+    options: shuffle([el.sym, ...pool.filter(e=>e.z!==el.z).slice(0,3).map(e=>e.sym)])
+  }),
+  (el, pool) => ({
+    q: `Which element has the symbol <strong>${el.sym}</strong>?`,
+    hint: `Category: ${CAT_LABELS[el.cat]}`,
+    correct: el.name,
+    options: shuffle([el.name, ...pool.filter(e=>e.z!==el.z).slice(0,3).map(e=>e.name)])
+  }),
+  (el, pool) => ({
+    q: `What is the atomic number of <strong>${el.name}</strong>?`,
+    hint: `Symbol: ${el.sym}`,
+    correct: String(el.z),
+    options: shuffle([String(el.z), ...pool.filter(e=>e.z!==el.z).slice(0,3).map(e=>String(e.z))])
+  }),
+  (el, pool) => ({
+    q: `<strong>${el.name}</strong> belongs to which category?`,
+    hint: `Symbol: ${el.sym}, Period: ${el.period}`,
+    correct: CAT_LABELS[el.cat],
+    options: shuffle([CAT_LABELS[el.cat], ...Object.values(CAT_LABELS).filter(c=>c!==CAT_LABELS[el.cat]).slice(0,3)])
+  }),
+];
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a.slice(0, 4);
+}
+
+function startQuiz() {
+  const pool = shuffle([...ELEMENTS]).slice(0, 30);
+  quizQuestions = pool.slice(0, 10).map(el => {
+    const type = QUIZ_TYPES[Math.floor(Math.random() * QUIZ_TYPES.length)];
+    return type(el, shuffle([...ELEMENTS]));
+  });
+  quizIndex = 0;
+  quizScore = 0;
+  quizAnswered = false;
+  quizPanel.classList.add('open');
+  renderQuizQuestion();
+}
+
+function renderQuizQuestion() {
+  if (quizIndex >= quizQuestions.length) {
+    showQuizEnd();
+    return;
+  }
+  quizAnswered = false;
+  const q = quizQuestions[quizIndex];
+  document.getElementById('quiz-progress').textContent = `Question ${quizIndex + 1} of ${quizQuestions.length}`;
+  document.getElementById('quiz-question').innerHTML = q.q;
+  document.getElementById('quiz-hint').textContent = q.hint;
+  document.getElementById('quiz-feedback').textContent = '';
+  document.getElementById('quiz-score').textContent = quizScore;
+  document.getElementById('quiz-total').textContent = quizIndex;
+  document.getElementById('quiz-next').style.display = 'none';
+
+  const opts = document.getElementById('quiz-options');
+  opts.innerHTML = '';
+  q.options.forEach(opt => {
+    const btn = document.createElement('button');
+    btn.className = 'quiz-opt';
+    btn.textContent = opt;
+    btn.addEventListener('click', () => answerQuiz(opt, q.correct, btn));
+    opts.appendChild(btn);
+  });
+}
+
+function answerQuiz(chosen, correct, btn) {
+  if (quizAnswered) return;
+  quizAnswered = true;
+  const allBtns = document.querySelectorAll('.quiz-opt');
+  allBtns.forEach(b => { b.disabled = true; });
+
+  if (chosen === correct) {
+    btn.classList.add('correct');
+    quizScore++;
+    document.getElementById('quiz-feedback').textContent = '✓ Correct!';
+    document.getElementById('quiz-feedback').style.color = '#7bc97b';
+    if (soundOn) playCorrect();
+  } else {
+    btn.classList.add('wrong');
+    allBtns.forEach(b => { if (b.textContent === correct) b.classList.add('correct'); });
+    document.getElementById('quiz-feedback').textContent = `✗ The answer was: ${correct}`;
+    document.getElementById('quiz-feedback').style.color = '#c97b7b';
+    if (soundOn) playWrong();
+  }
+  document.getElementById('quiz-score').textContent = quizScore;
+  document.getElementById('quiz-total').textContent = quizIndex + 1;
+  document.getElementById('quiz-next').style.display = 'inline-block';
+}
+
+function showQuizEnd() {
+  const pct = Math.round((quizScore / quizQuestions.length) * 100);
+  const msg = pct === 100 ? '🌟 Perfect score!' : pct >= 70 ? '🌿 Great work!' : pct >= 40 ? '⚗️ Keep studying!' : '📚 More practice needed!';
+  document.getElementById('quiz-question').innerHTML = `Quiz Complete! <br><span style="font-size:2.5rem;color:var(--accent)">${quizScore}/${quizQuestions.length}</span>`;
+  document.getElementById('quiz-hint').textContent = msg;
+  document.getElementById('quiz-options').innerHTML = '';
+  document.getElementById('quiz-feedback').textContent = `${pct}% accuracy`;
+  document.getElementById('quiz-feedback').style.color = 'var(--accent2)';
+  document.getElementById('quiz-next').style.display = 'none';
+  document.getElementById('quiz-progress').textContent = 'Results';
+
+  const restartBtn = document.createElement('button');
+  restartBtn.className = 'btn active';
+  restartBtn.textContent = '↺ Play Again';
+  restartBtn.addEventListener('click', startQuiz);
+  document.querySelector('.quiz-nav').insertBefore(restartBtn, document.getElementById('quiz-exit'));
+}
+
+function closeQuiz() {
+  quizPanel.classList.remove('open');
+}
+
+document.getElementById('quiz-btn').addEventListener('click', startQuiz);
+document.getElementById('quiz-exit').addEventListener('click', closeQuiz);
+document.getElementById('quiz-next').addEventListener('click', () => {
+  quizIndex++;
+  renderQuizQuestion();
+});
+
+// ============================================================
+// TOAST
+// ============================================================
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ============================================================
+// PWA
+// ============================================================
+let deferredInstall = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredInstall = e;
+  setTimeout(() => document.getElementById('install-banner').classList.add('show'), 3000);
+});
+
+document.getElementById('install-btn').addEventListener('click', async () => {
+  if (!deferredInstall) return;
+  deferredInstall.prompt();
+  const { outcome } = await deferredInstall.userChoice;
+  if (outcome === 'accepted') showToast('🌿 Elementum installed!');
+  deferredInstall = null;
+  document.getElementById('install-banner').classList.remove('show');
+});
+
+document.getElementById('install-dismiss').addEventListener('click', () => {
+  document.getElementById('install-banner').classList.remove('show');
+});
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+// ============================================================
+// INIT
+// ============================================================
+buildGrid();
+
+// Staggered entrance animation
+document.querySelectorAll('.el').forEach((el, i) => {
+  el.style.opacity = '0';
+  el.style.transform = 'scale(0.7)';
+  el.style.transition = 'opacity 0.35s ease, transform 0.35s cubic-bezier(.34,1.56,.64,1)';
+  setTimeout(() => {
+    el.style.opacity = '';
+    el.style.transform = '';
+  }, 20 + i * 4);
+});
+</script>
+</body>
+</html>
